@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:asset360_mobile/app/router/routes.dart';
 import 'package:asset360_mobile/app/theme/app_colors.dart';
 import 'package:asset360_mobile/app/theme/app_text.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/core/widgets/widgets.dart';
 import 'package:asset360_mobile/data/api/api_exception.dart';
 import 'package:asset360_mobile/data/repositories/rtl_repository.dart';
@@ -102,8 +103,18 @@ class _RtlAssetCardState extends ConsumerState<RtlAssetCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(a.tagLabel, style: AppText.sectionTitle),
-                  Text(a.name.isEmpty ? (a.assetType ?? '') : a.name, style: AppText.secondary),
+                  Text(
+                    assetTitle(name: a.name, code: a.assetTag, id: a.assetId),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.sectionTitle,
+                  ),
+                  Text(
+                    assetIdLine([a.assetId, if (a.name.trim().isNotEmpty) a.assetTag, a.assetType]) ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.secondary,
+                  ),
                 ],
               ),
             ),

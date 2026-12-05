@@ -30,7 +30,14 @@ enum ParentAction {
 /// (all pages of GET /api/tag-ids; status not Inactive; match `assetRegistrationId`, else `assetCode` = the asset tag,
 /// else the name). No tag → "No tag linked" and the map is NOT opened. A tag → Real-Time Location opens with
 /// `?asset=<parent>&tag=<tag>&action=live|signal`.
-Future<void> openParentTracking(BuildContext context, WidgetRef ref, ParentAsset parent, ParentAction action) async {
+/// [note] = shown on the map with the located parent ("MLB is on Trolley_01").
+Future<void> openParentTracking(
+  BuildContext context,
+  WidgetRef ref,
+  ParentAsset parent,
+  ParentAction action, {
+  String? note,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   TagIdRow? tag;
   try {
@@ -44,7 +51,7 @@ Future<void> openParentTracking(BuildContext context, WidgetRef ref, ParentAsset
     context.showSnack('No tag linked');
     return;
   }
-  context.push(Routes.trackingMap(view: 'rtl', asset: parent.assetId, tag: linkTagId(tag), action: action.param));
+  context.push(Routes.trackingMap(view: 'rtl', asset: parent.assetId, tag: linkTagId(tag), action: action.param, note: note));
 }
 
 /// "Sub assets" of an asset: items of Asset Hierarchy under it (sorted by name), each with kind, type, status, child

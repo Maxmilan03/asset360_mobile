@@ -327,7 +327,11 @@
   `data/api/assets/asset_hierarchy.dart` (`SubAssetIndex.build` = the web's loadSubAssets), `data/repositories/sub_assets_repository.dart`
   (`subAssetIndexProvider`, `parentTagProvider` via `findTagForAsset` over all pages of GET /api/tag-ids), UI `features/assets/live/live_sub_assets.dart`
   (`SubAssetsCard` on the asset screen, expandable strip in `LiveAssetRow`, `openParentTracking`: Locate / LED / Live Tracking on the PARENT,
-  "No tag linked" = map not opened). Deep link `Routes.trackingMap(view:'rtl', asset:, tag:, action: live|signal)` → `RealTimeLocationView(focusAsset,
+  "No tag linked" = map not opened). Locate sheet + Asset List rows: NAME = title (`assetTitle` in core/asset_labels.dart, fallback
+  code → id), grey `assetIdLine` (id · code · tag); "N sub assets ▾" `SubAssetChip` + inline `SubAssetPanel` (core/widgets/sub_asset_panel.dart,
+  the ONE shared panel: search, rows name / "code · type", LED + Locate on the PARENT, `SubAssetTagState.none` = disabled; Locate sheet
+  auto-opens a parent whose sub asset the search hit; list checks the parent tag via `parentTagProvider` when opened). `trackingMap(note:)` →
+  `RealTimeLocationView.focusNote` ("MLB is on Trolley_01"). Deep link `Routes.trackingMap(view:'rtl', asset:, tag:, action: live|signal)` → `RealTimeLocationView(focusAsset,
   focusTag, action)`: signal = LED panel, live = follow (re-focus on a zone change; /ws/locate subscribe loop every 4 s); not found = "No location yet:
   ASSET (tag TAG) has not been heard by a gateway." Alerts: `AlertFeedEngine` re-reads the Open list in full every 60 s (zone names come from MDM at read
   time). Tests: test/live/mobile_api_changes_test.dart, history_and_sub_assets_test.dart, rtl_locate_test.dart, rtl_tags_live_test.dart.

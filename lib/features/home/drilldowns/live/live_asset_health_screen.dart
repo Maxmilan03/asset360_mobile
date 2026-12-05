@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:asset360_mobile/app/router/routes.dart';
 import 'package:asset360_mobile/app/theme/app_colors.dart';
 import 'package:asset360_mobile/app/theme/app_text.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/core/widgets/widgets.dart';
 import 'package:asset360_mobile/data/repositories/dashboard_repository.dart';
 import 'package:asset360_mobile/features/home/dash_ui.dart';
@@ -211,10 +212,19 @@ class _CriticalRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(asset.assetTag ?? asset.assetRegistrationId, style: AppText.bodyStrong.copyWith(fontSize: 13.5)),
+                Text(
+                  assetTitle(name: asset.assetName, code: asset.assetTag, id: asset.assetRegistrationId),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodyStrong.copyWith(fontSize: 13.5),
+                ),
                 const SizedBox(height: 2),
                 Text(
-                  asset.assetName ?? asset.assetType ?? '',
+                  assetIdLine([
+                        if (asset.assetName?.trim().isNotEmpty ?? false) asset.assetTag ?? asset.assetRegistrationId,
+                        asset.assetType,
+                      ]) ??
+                      '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.caption,

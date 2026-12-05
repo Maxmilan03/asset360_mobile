@@ -32,6 +32,14 @@ class LocateEntry {
 /// "1 sub asset" / "N sub assets".
 String subAssetCountText(int n) => '$n sub asset${n == 1 ? '' : 's'}';
 
+/// The small line under a sub asset's name: "PCB-001 · Mainboard" (code · type), only the parts that exist.
+String subAssetMeta(HierarchyItem sub) =>
+    [sub.assetTag, sub.assetTypeName].where((v) => v != null && v.trim().isNotEmpty).map((v) => v!.trim()).join(' · ');
+
+/// The sub-asset panel's own search: an empty text keeps every sub asset, else name / code / type ([subAssetMatches]).
+List<HierarchyItem> filterSubAssets(List<HierarchyItem> subs, String query) =>
+    query.trim().isEmpty ? subs : [for (final s in subs) if (subAssetMatches(s, query)) s];
+
 /// The note shown after Locate on a sub asset: "MLB is on Trolley_01".
 String subAssetLocateNote(HierarchyItem sub, RtlAsset parent) =>
     '${sub.name.isEmpty ? 'This sub asset' : sub.name} is on ${parent.name.isEmpty ? parent.tagLabel : parent.name}';

@@ -7,8 +7,8 @@ import 'package:intl/intl.dart';
 
 import 'package:asset360_mobile/app/theme/app_colors.dart';
 import 'package:asset360_mobile/app/theme/app_text.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/core/widgets/widgets.dart';
-import 'package:asset360_mobile/data/api/assets/asset_hierarchy.dart' show HierarchyItem;
 import 'package:asset360_mobile/data/repositories/rtl_repository.dart';
 import 'package:asset360_mobile/data/repositories/sub_assets_repository.dart' show subAssetIndexProvider;
 import 'package:asset360_mobile/data/tracking/sub_asset_locate.dart';
@@ -62,6 +62,10 @@ class _LocateAssetList extends ConsumerStatefulWidget {
 class _LocateAssetListState extends ConsumerState<_LocateAssetList> {
   String _q = '';
 
+  /// Chips the user opened / closed by hand (asset id → open). Cleared on every new search, so a search that hits a sub asset
+  /// opens that parent's panel again.
+  final Map<String, bool> _toggled = {};
+
   /// LED / buzzer for [a] (the asset itself, or the PARENT of a sub asset).
   Future<void> _led(RtlAsset a, {String? note}) async {
     final closeAll = await showLocatePanel(context, a, fromList: true, note: note);
@@ -85,7 +89,10 @@ class _LocateAssetListState extends ConsumerState<_LocateAssetList> {
             hintText: 'Asset ID, name or device',
             prefixIcon: Icon(Icons.search_rounded),
           ),
-          onChanged: (v) => setState(() => _q = v),
+          onChanged: (v) => setState(() {
+            _q = v;
+            _toggled.clear();
+          }),
         ),
         const SizedBox(height: 10),
         if (list.isEmpty)
@@ -97,26 +104,43 @@ class _LocateAssetListState extends ConsumerState<_LocateAssetList> {
                 : 'No asset matches "$_q".',
           )
         else
-          for (final e in list) ...[
-            _assetTile(context, e, now),
-            for (final sub in e.matchedSubs) _subTile(context, e.asset, sub),
-          ],
+          for (final e in list) _assetTile(context, e, now),
       ],
     );
   }
 
   Widget _assetTile(BuildContext context, LocateEntry e, DateTime now) {
     final a = e.asset;
+    final ids = assetIdLine([a.assetId, a.assetTag, a.tags.firstOrNull ?? a.tracker]);
+    final open = _toggled[a.assetId] ?? e.matchedSubs.isNotEmpty;
+    final parentName = assetTitle(name: a.name, code: a.assetTag, id: a.assetId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-            ListTile(
-              key: ValueKey('locate-row-${a.assetId}'),
-              contentPadding: EdgeInsets.zero,
-              leading: RtlStatusDot(status: rtlStatusOf(a)),
-              minLeadingWidth: 12,
-              title: Text('${a.tagLabel} ${a.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
+        ListTile(
+          key: ValueKey('locate-row-${a.assetId}'),
+          contentPadding: EdgeInsets.zero,
+          leading: RtlStatusDot(status: rtlStatusOf(a)),
+          minLeadingWidth: 12,
+          title: Text(
+            parentName,
+            key: ValueKey('locate-title-${a.assetId}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.bodyStrong,
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (ids != null)
+                Text(
+                  ids,
+                  key: ValueKey('locate-ids-${a.assetId}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.caption.copyWith(fontSize: 11.5, color: AppColors.textSecondary),
+                ),
+              Text(
                 rtlNoLocationText(a) == null
                     ? [rtlZoneText(a), rtlAgo(a.lastSeen, now)].join(' · ')
                     : '${rtlNoLocationText(a)} · ${rtlLastSeenText(a, now)}',
@@ -125,88 +149,55 @@ class _LocateAssetListState extends ConsumerState<_LocateAssetList> {
                 overflow: TextOverflow.ellipsis,
                 style: AppText.caption,
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    key: ValueKey('locate-target-${a.assetId}'),
-                    tooltip: 'Show on map',
-                    icon: const Icon(Icons.gps_fixed_rounded),
-                    onPressed: () => widget.onTarget(a),
-                  ),
-                  Tooltip(
-                    message: a.hasTags ? 'Blink / beep the tag' : 'No tag linked',
-                    child: IconButton(
-                      key: ValueKey('locate-led-${a.assetId}'),
-                      icon: const Icon(Icons.wb_twilight_rounded),
-                      onPressed: a.hasTags
-                          ? () => _led(a)
-                          : null,
-                    ),
-                  ),
-                ],
+            ],
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: ValueKey('locate-target-${a.assetId}'),
+                tooltip: 'Show on map',
+                icon: const Icon(Icons.gps_fixed_rounded),
+                onPressed: () => widget.onTarget(a),
               ),
-            ),
-        if (e.subs.isNotEmpty)
+              Tooltip(
+                message: a.hasTags ? 'Blink / beep the tag' : 'No tag linked',
+                child: IconButton(
+                  key: ValueKey('locate-led-${a.assetId}'),
+                  icon: const Icon(Icons.wb_twilight_rounded),
+                  onPressed: a.hasTags ? () => _led(a) : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (e.subs.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.only(left: 24, bottom: 6),
-            child: Text(
-              subAssetCountText(e.subs.length),
+            child: SubAssetChip(
               key: ValueKey('locate-subcount-${a.assetId}'),
-              style: AppText.caption,
+              count: e.subs.length,
+              open: open,
+              onTap: () => setState(() => _toggled[a.assetId] = !open),
             ),
           ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.only(left: 24, bottom: 10),
+              child: SubAssetPanel(
+                key: ValueKey('locate-sub-panel-${a.assetId}'),
+                keyPrefix: 'locate-sub',
+                subs: e.subs,
+                parentName: parentName,
+                highlighted: {for (final s in e.matchedSubs) s.id},
+                tagState: a.hasTags ? SubAssetTagState.linked : SubAssetTagState.none,
+                // A sub asset has no tag: LED = the PARENT's tag, Locate = the PARENT on the full plan with "MLB is on Trolley_01".
+                onLed: (sub) => unawaited(_led(a, note: subAssetLocateNote(sub, a))),
+                onLocate: (sub) => widget.onTarget(a, note: subAssetLocateNote(sub, a)),
+              ),
+            ),
+        ],
       ],
-    );
-  }
-
-  /// A matching sub asset under its PARENT [parent] (highlighted): Locate shows the parent with a note, LED / buzzer is the
-  /// parent's tag ("No tag linked" and nothing sent when the parent has none).
-  Widget _subTile(BuildContext context, RtlAsset parent, HierarchyItem sub) {
-    final kind = [sub.assetTag, sub.assetTypeName].where((v) => v != null && v.isNotEmpty).join(' · ');
-    return Container(
-      key: ValueKey('locate-sub-row-${parent.assetId}-${sub.id}'),
-      margin: const EdgeInsets.only(left: 16, bottom: 6),
-      padding: const EdgeInsets.only(left: 10),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
-      ),
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(sub.name.isEmpty ? 'Sub asset' : sub.name, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          [if (kind.isNotEmpty) kind, 'Sub asset of ${parent.name.isEmpty ? parent.tagLabel : parent.name}'].join(' · '),
-          style: AppText.caption,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              key: ValueKey('locate-sub-target-${sub.id}'),
-              tooltip: 'Show the parent on the map',
-              icon: const Icon(Icons.gps_fixed_rounded),
-              onPressed: () => widget.onTarget(parent, note: subAssetLocateNote(sub, parent)),
-            ),
-            IconButton(
-              key: ValueKey('locate-sub-led-${sub.id}'),
-              tooltip: parent.hasTags ? "Blink / beep the parent's tag" : 'No tag linked',
-              icon: const Icon(Icons.wb_twilight_rounded),
-              onPressed: () {
-                if (!parent.hasTags) {
-                  context.showSnack('No tag linked');
-                  return;
-                }
-                unawaited(_led(parent, note: subAssetLocateNote(sub, parent)));
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -378,8 +369,11 @@ class _LocatePanelState extends ConsumerState<LocatePanel> {
               Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: a.tagLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    if (a.name.isNotEmpty) TextSpan(text: ' ${a.name}'),
+                    TextSpan(
+                      text: assetTitle(name: a.name, code: a.assetTag, id: a.assetId),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (a.name.trim().isNotEmpty) TextSpan(text: '  ${a.tagLabel}', style: AppText.caption),
                   ],
                 ),
                 style: AppText.body,

@@ -41,3 +41,4 @@ export 'package:asset360_mobile/core/widgets/person_picker.dart';
 export 'package:asset360_mobile/core/widgets/video_preview.dart';
 export 'package:asset360_mobile/core/widgets/insight_widgets.dart';
 export 'package:asset360_mobile/core/widgets/live_states.dart';
+export 'package:asset360_mobile/core/widgets/sub_asset_panel.dart';

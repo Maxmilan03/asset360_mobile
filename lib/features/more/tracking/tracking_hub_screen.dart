@@ -46,6 +46,7 @@ class TrackingHubScreen extends ConsumerStatefulWidget {
     this.floorPlan,
     this.tag,
     this.action,
+    this.note,
   });
 
   /// HubTab name, e.g. "sensors".
@@ -56,6 +57,9 @@ class TrackingHubScreen extends ConsumerStatefulWidget {
 
   /// Real-Time Location deep link (doc 7.3): the linked tag and `action=live|signal`.
   final String? tag, action;
+
+  /// Shown on the map after the deep-link Locate ("MLB is on Trolley_01" for a sub asset).
+  final String? note;
 
   @override
   ConsumerState<TrackingHubScreen> createState() => _TrackingHubScreenState();
@@ -148,6 +152,7 @@ class _TrackingHubScreenState extends ConsumerState<TrackingHubScreen> {
         floorPlan: widget.floorPlan,
         tag: widget.tag,
         action: widget.action,
+        note: widget.note,
       );
     }
     ref.watch(trackingLiveProvider);

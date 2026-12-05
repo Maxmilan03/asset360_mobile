@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:asset360_mobile/app/app.dart';
 import 'package:asset360_mobile/app/router/app_router.dart';
 import 'package:asset360_mobile/app/router/routes.dart';
+import 'package:asset360_mobile/core/widgets/asset_list_tile.dart';
 import 'package:asset360_mobile/data/api/api_config.dart';
 import 'package:asset360_mobile/data/api/auth_models.dart';
 import 'package:asset360_mobile/data/api/token_store.dart';
@@ -362,19 +363,71 @@ void main() {
   });
 
   group('Sub assets in the Assets list', () {
-    testWidgets('an asset with sub assets has an expandable strip; an item that is itself an Asset gets "Sub asset of <parent>"', (tester) async {
+    testWidgets('card: NAME is the title, code under it; "3 sub assets" chip opens the shared panel (header, search, LED + Locate); "Sub asset of <parent>" note', (tester) async {
+      backend.on('GET', '/api/tag-ids', (_) => FakeReply(200, {'items': [_tagRow('c30000a3f571', 'AR000001')], 'totalPages': 1}));
       await open(tester, Routes.assets);
-      expect(find.byKey(const ValueKey('sub-toggle-AR000001')), findsOneWidget);
+      expect(backend.calls('GET', '/api/asset-hierarchy'), hasLength(1), reason: 'loaded once for the whole list');
+      final card = find.ancestor(of: find.byKey(const ValueKey('sub-toggle-AR000001')), matching: find.byType(AssetListTile));
+      final texts = [for (final t in tester.widgetList<Text>(find.descendant(of: card, matching: find.byType(Text)))) t.data];
+      expect(texts.take(2), ['Diesel Generator 500 kVA', 'TAG-0001'], reason: 'name first, code under it');
       expect(find.text('3 sub assets'), findsOneWidget);
       expect(find.byKey(const ValueKey('sub-asset-h-2')), findsNothing, reason: 'collapsed');
       expect(find.byKey(const ValueKey('sub-note-AR000002')), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const ValueKey('sub-note-AR000002'))).data, 'Sub asset of Diesel Generator 500 kVA');
       await tester.tap(find.byKey(const ValueKey('sub-toggle-AR000001')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('liveAssetDetail')), findsNothing, reason: 'the chip does NOT open the asset');
+      expect(find.byKey(const ValueKey('sub-panel-AR000001')), findsOneWidget);
+      expect(find.text('Sub assets'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sub-search')), findsOneWidget);
       expect(find.byKey(const ValueKey('sub-asset-h-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('sub-led-h-2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('sub-live-h-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('sub-locate-h-2')), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('sub-search')), 'chill');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sub-asset-h-4')), findsOneWidget);
+      expect(find.byKey(const ValueKey('sub-asset-h-2')), findsNothing, reason: 'filtered');
+      await tester.tap(find.byKey(const ValueKey('sub-toggle-AR000001')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sub-panel-AR000001')), findsNothing, reason: 'collapsed again');
+      await tester.tap(find.text('Diesel Generator 500 kVA').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('liveAssetDetail')), findsOneWidget, reason: 'the rest of the card still opens the asset');
+    });
+
+    testWidgets('list panel: LED / Locate go to the PARENT\'s tag (Locate carries the note "<sub> is on <parent>")', (tester) async {
+      backend.on('GET', '/api/tag-ids', (_) => FakeReply(200, {'items': [_tagRow('c30000a3f571', 'AR000001')], 'totalPages': 1}));
+      final c = await open(tester, Routes.assets);
+      await tester.tap(find.byKey(const ValueKey('sub-toggle-AR000001')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sub-led-h-2')));
+      await tester.pumpAndSettle();
+      expect((rtl(tester)!.focusAsset, rtl(tester)!.focusTag, rtl(tester)!.action), ('AR000001', 'c30000a3f571', 'signal'));
+      c.read(routerProvider).go(Routes.assets);
+      await tester.pumpAndSettle();
+      if (find.byKey(const ValueKey('sub-locate-h-2')).evaluate().isEmpty) {
+        await tester.tap(find.byKey(const ValueKey('sub-toggle-AR000001')));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('sub-locate-h-2')));
+      await tester.pumpAndSettle();
+      expect((rtl(tester)!.focusAsset, rtl(tester)!.focusTag, rtl(tester)!.action), ('AR000001', 'c30000a3f571', null));
+      expect(rtl(tester)!.focusNote, 'Air filter is on Diesel Generator 500 kVA');
+    });
+
+    testWidgets('list panel: parent without a tag → "No tag linked", LED / Locate disabled, the map is not opened', (tester) async {
+      backend.on('GET', '/api/tag-ids', (_) => FakeReply(200, {'items': [_tagRow('c30000a3f570', 'AR000001', status: 'Inactive')], 'totalPages': 1}));
+      await open(tester, Routes.assets);
+      await tester.tap(find.byKey(const ValueKey('sub-toggle-AR000001')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sub-tag-note')), findsOneWidget);
+      expect(find.textContaining('No tag linked'), findsOneWidget);
+      for (final k in ['sub-led-h-2', 'sub-locate-h-2']) {
+        expect(tester.widget<TextButton>(find.byKey(ValueKey(k))).onPressed, isNull, reason: k);
+      }
+      await tester.tap(find.byKey(const ValueKey('sub-led-h-2')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(rtl(tester), isNull);
     });
 
     testWidgets('an older server (no assetRegistrationId on the nodes): the asset-tag text still matches', (tester) async {

@@ -6,6 +6,7 @@ import 'package:asset360_mobile/app/router/routes.dart';
 import 'package:asset360_mobile/app/theme/app_colors.dart';
 import 'package:asset360_mobile/app/theme/app_text.dart';
 import 'package:asset360_mobile/app/theme/app_theme.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/core/widgets/widgets.dart';
 import 'package:asset360_mobile/data/api/api_exception.dart';
 import 'package:asset360_mobile/data/repositories/live_assets_repository.dart';
@@ -223,7 +224,8 @@ class _Header extends ConsumerWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    blankToNull(b.assetTag) ?? asset.assetRegistrationId,
+                    assetTitle(name: b.assetName, code: b.assetTag, id: asset.assetRegistrationId),
+                    key: const ValueKey('asset-detail-title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.pageTitle,
@@ -232,7 +234,14 @@ class _Header extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 3),
-              Text(asset.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.pageSubtitle),
+              // Name is the title; the code / tag and the id are the line under it.
+              Text(
+                assetIdLine([blankToNull(b.assetName) == null ? null : b.assetTag, asset.assetRegistrationId]) ?? '',
+                key: const ValueKey('asset-detail-ids'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.pageSubtitle,
+              ),
             ],
           ),
         ),

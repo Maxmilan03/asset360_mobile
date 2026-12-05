@@ -175,12 +175,14 @@ abstract final class Routes {
     String? floorPlan,
     String? tag,
     String? action,
+    String? note,
   }) => Uri(
     path: tracking,
     queryParameters: {
       'tab': 'map',
       'tag': ?tag,
       'action': ?action,
+      'note': ?note,
       'view': ?view,
       'location': ?location,
       'zone': ?zone,

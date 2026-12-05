@@ -1,3 +1,4 @@
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/data/tracking/device_id.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -550,7 +551,7 @@ class _FannedAssetState extends State<_FannedAsset> with SingleTickerProviderSta
           child: Semantics(
             button: onTap != null,
             selected: selected,
-            label: 'Asset ${asset.tagLabel}, ${rtlStatusOf(asset).label}',
+            label: 'Asset ${assetTitle(name: asset.name, code: asset.assetTag, id: asset.assetId)}, ${rtlStatusOf(asset).label}',
             child: GestureDetector(
               onTap: onTap,
               child: Stack(
@@ -609,7 +610,7 @@ class _FannedAssetState extends State<_FannedAsset> with SingleTickerProviderSta
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        asset.tagLabel,
+                        assetTitle(name: asset.name, code: asset.assetTag, id: asset.assetId),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.caption.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.text),

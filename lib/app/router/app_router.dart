@@ -519,6 +519,7 @@ GoRoute _moreRoute() => GoRoute(
         floorPlan: state.uri.queryParameters['floorPlan'],
         tag: state.uri.queryParameters['tag'],
         action: state.uri.queryParameters['action'],
+        note: state.uri.queryParameters['note'],
       ),
       routes: [
         GoRoute(

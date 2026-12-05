@@ -1,4 +1,6 @@
 
+import 'package:asset360_mobile/app/theme/app_colors.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/data/alerts/alert_feed_engine.dart';
 import 'package:asset360_mobile/data/alerts/alert_platform.dart';
 import 'package:asset360_mobile/data/alerts/alert_service_loop.dart';
@@ -308,6 +310,23 @@ void main() {
       expect(locateEntries(all, null, 'mlb'), isEmpty, reason: 'hierarchy not loaded / failed: the plain list');
     });
 
+    test('name-first title (fallback code, then id), id line skips missing parts, sub-asset meta and panel filter', () {
+      expect(assetTitle(name: 'Trolley_01', code: 'c30000a3f570', id: 'AR000001'), 'Trolley_01');
+      expect(assetTitle(name: '  ', code: 'c30000a3f570', id: 'AR000001'), 'c30000a3f570');
+      expect(assetTitle(name: null, code: null, id: 'AR000001'), 'AR000001');
+      expect(assetIdLine(['AR000001', 'c30000a3f570', 'C30000A3F570']), 'AR000001 · c30000a3f570 · C30000A3F570');
+      expect(assetIdLine(['AR000001', null, ' ', 'C30000A3F570']), 'AR000001 · C30000A3F570');
+      expect(assetIdLine([null, '']), isNull);
+      final subs = _index.forAsset(assetRegistrationId: 'AR1');
+      expect(subs.map(subAssetMeta), ['Wiring', 'MLB-77 · Board'], reason: 'Cable (type only), MLB (code · type); sorted by name');
+      expect(subAssetMeta(_item('x', 'Bare')), '');
+      expect(filterSubAssets(subs, ''), subs);
+      expect(filterSubAssets(subs, 'board').map((s) => s.name), ['MLB']);
+      expect(filterSubAssets(subs, 'mlb-77').map((s) => s.name), ['MLB']);
+      expect(filterSubAssets(subs, 'cab').map((s) => s.name), ['Cable']);
+      expect(filterSubAssets(subs, 'zzz'), isEmpty);
+    });
+
     test('Locate note names the sub asset and its parent', () {
       expect(subAssetLocateNote(_index.forAsset(assetRegistrationId: 'AR1').firstWhere((s) => s.name == 'MLB'), trolley), 'MLB is on Trolley_01');
     });
@@ -350,25 +369,54 @@ void main() {
       expect(hierarchyReads, 1, reason: 'asset-hierarchy once');
     }
 
-    testWidgets('the list shows "N sub asset(s)" under each asset with sub assets, none under one without', (tester) async {
+    testWidgets('rows: NAME is the title, "asset id · code · tag" the grey line; "N sub asset(s)" chip only under assets with sub assets, collapsed', (tester) async {
       await openSheet(tester, located: [], ledTags: []);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('locate-title-AR1'))).data, 'Trolley_01');
+      expect(tester.widget<Text>(find.byKey(const ValueKey('locate-ids-AR1'))).data, 'AR1 · TAG-1 · C30000AABB01');
+      expect(tester.widget<Text>(find.byKey(const ValueKey('locate-ids-AR2'))).data, 'AR2 · TAG-2', reason: 'no tag: skipped');
       expect(find.byKey(const ValueKey('locate-subcount-AR1')), findsOneWidget);
       expect(find.text('2 sub assets'), findsOneWidget);
       expect(find.text('1 sub asset'), findsOneWidget);
-      expect(find.byKey(const ValueKey('locate-subcount-AR3')), findsNothing);
-      expect(find.byKey(const ValueKey('locate-sub-row-AR1-h2')), findsNothing, reason: 'sub assets are listed only when a search hit them');
+      expect(find.byKey(const ValueKey('locate-subcount-AR3')), findsNothing, reason: 'no chip without sub assets');
+      expect(find.byKey(const ValueKey('locate-sub-asset-h2')), findsNothing, reason: 'collapsed until the chip is tapped');
     });
 
-    testWidgets('search "mlb": the parent with MLB highlighted underneath; Locate on MLB → the PARENT with the note "MLB is on Trolley_01"', (tester) async {
+    testWidgets('chip expands / collapses the inline panel; its search filters by name, code and type', (tester) async {
+      await openSheet(tester, located: [], ledTags: []);
+      await tester.tap(find.byKey(const ValueKey('locate-subcount-AR1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('locate-sub-search')), findsOneWidget);
+      expect(find.byKey(const ValueKey('locate-sub-asset-h2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('locate-sub-asset-h3')), findsOneWidget);
+      expect(find.text('MLB-77 · Board'), findsOneWidget, reason: 'code · type');
+      expect(find.text('Wiring'), findsOneWidget, reason: 'no code: only the type');
+      for (final q in ['cab', 'WIRING']) {
+        await tester.enterText(find.byKey(const ValueKey('locate-sub-search')), q);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('locate-sub-asset-h3')), findsOneWidget, reason: q);
+        expect(find.byKey(const ValueKey('locate-sub-asset-h2')), findsNothing, reason: q);
+      }
+      await tester.enterText(find.byKey(const ValueKey('locate-sub-search')), 'mlb-7');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('locate-sub-asset-h2')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('locate-subcount-AR1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('locate-sub-panel-AR1')), findsNothing, reason: 'collapsed');
+    });
+
+    testWidgets('search "mlb": the parent\'s panel opens by itself with MLB highlighted; Locate on MLB → the PARENT with the note "MLB is on Trolley_01"', (tester) async {
       final located = <(RtlAsset, String?)>[];
       await openSheet(tester, located: located, ledTags: []);
       await tester.enterText(find.byKey(const ValueKey('locate-search')), 'mlb');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('locate-row-AR1')), findsOneWidget);
       expect(find.byKey(const ValueKey('locate-row-AR3')), findsNothing);
-      expect(find.byKey(const ValueKey('locate-sub-row-AR1-h2')), findsOneWidget);
-      expect(find.byKey(const ValueKey('locate-sub-row-AR1-h3')), findsNothing, reason: 'only the matching sub asset');
-      await tester.tap(find.byKey(const ValueKey('locate-sub-target-h2')));
+      expect(find.byKey(const ValueKey('locate-sub-panel-AR1')), findsOneWidget, reason: 'auto-expanded');
+      final hit = tester.widget<Container>(find.byKey(const ValueKey('locate-sub-asset-h2')));
+      final other = tester.widget<Container>(find.byKey(const ValueKey('locate-sub-asset-h3')));
+      expect((hit.decoration! as BoxDecoration).color, isNotNull, reason: 'the matching sub asset is highlighted');
+      expect((other.decoration! as BoxDecoration).color, isNull);
+      await tester.tap(find.byKey(const ValueKey('locate-sub-locate-h2')));
       await tester.pumpAndSettle();
       expect(located.single.$1.assetId, 'AR1', reason: 'the parent is located, never the sub asset');
       expect(located.single.$2, 'MLB is on Trolley_01');
@@ -386,17 +434,58 @@ void main() {
       expect(find.text('MLB is on Trolley_01'), findsOneWidget);
     });
 
-    testWidgets('parent without a tag: "No tag linked" and nothing is sent (no panel, no session)', (tester) async {
+    testWidgets('parent without a tag: "No tag linked", LED and Locate disabled, nothing is sent', (tester) async {
       final tags = <String>[];
-      await openSheet(tester, located: [], ledTags: tags);
+      final located = <(RtlAsset, String?)>[];
+      await openSheet(tester, located: located, ledTags: tags);
       await tester.enterText(find.byKey(const ValueKey('locate-search')), 'wheel');
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('locate-sub-row-AR2-h5')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('locate-sub-led-h5')));
-      await tester.pumpAndSettle();
-      expect(find.text('No tag linked'), findsOneWidget);
+      expect(find.byKey(const ValueKey('locate-sub-asset-h5')), findsOneWidget);
+      expect(find.textContaining('No tag linked to Cart_02'), findsOneWidget);
+      for (final k in ['locate-sub-led-h5', 'locate-sub-locate-h5']) {
+        expect(tester.widget<TextButton>(find.byKey(ValueKey(k))).onPressed, isNull, reason: k);
+        await tester.tap(find.byKey(ValueKey(k)), warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
       expect(tags, isEmpty, reason: 'no locate connection, nothing sent');
+      expect(located, isEmpty);
       expect(find.byKey(const ValueKey('locate-tag-line')), findsNothing, reason: 'the LED panel did not open');
+    });
+
+    testWidgets('360 dp wide phone, long names, dark mode: no overflow', (tester) async {
+      AppColors.dark = true;
+      addTearDown(() => AppColors.dark = false);
+      final long = _asset('AR1', 'Very long trolley name that never ends on a small phone screen', tag: 'TAG-1');
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            subAssetIndexProvider.overrideWith((ref) async => _index),
+            locateSessionFactoryProvider.overrideWithValue(() => _RecSession([])),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    key: const ValueKey('open'),
+                    onPressed: () => showLocateAssetSheet(context, assets: [long, cart], onTarget: (_, {note}) {}),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('locate-subcount-AR1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('locate-sub-asset-h2')), findsOneWidget);
     });
   });
 }

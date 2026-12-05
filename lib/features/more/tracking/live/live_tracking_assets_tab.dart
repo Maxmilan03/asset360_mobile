@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:asset360_mobile/app/router/routes.dart';
 import 'package:asset360_mobile/app/theme/app_colors.dart';
 import 'package:asset360_mobile/app/theme/app_text.dart';
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/core/widgets/widgets.dart';
 import 'package:asset360_mobile/data/repositories/live_assets_repository.dart';
 import 'package:asset360_mobile/data/repositories/tracking_live_repository.dart';
@@ -258,8 +259,8 @@ class TrackingAssetRow extends StatelessWidget {
     final id = item.assetRegistrationId;
     final zone = t?.zone?.zoneName;
     return AssetListTile(
-      title: item.assetTag ?? id,
-      subtitle: item.assetName ?? (item.assetTag == null ? null : id),
+      title: assetTitle(name: item.assetName, code: item.assetTag, id: id),
+      subtitle: (item.assetName?.trim().isNotEmpty ?? false) ? (assetIdLine([item.assetTag]) ?? id) : null,
       location: zone != null ? 'Zone: $zone' : locationLine(item),
       imagePath: item.imageUrl,
       fallbackIcon: t == null ? Icons.inventory_2_outlined : Icons.sensors_rounded,

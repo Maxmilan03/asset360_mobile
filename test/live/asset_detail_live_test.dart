@@ -95,8 +95,8 @@ void main() {
 
   testWidgets('detail: the five sections, photos, documents, components, condition; criticality 404', (tester) async {
     await open(tester, _detail);
-    expect(find.text('TAG-0001'), findsWidgets);
-    expect(find.text('Diesel Generator 500 kVA'), findsWidgets);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('asset-detail-title'))).data, 'Diesel Generator 500 kVA', reason: 'name is the title');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('asset-detail-ids'))).data, 'TAG-0001 · AR000001', reason: 'code · id under it');
     expect(find.text('Generator'), findsWidgets, reason: 'Asset Type in the specs box');
     expect(backend.calls('GET', '/api/asset-registrations/AR000001'), isNotEmpty);
     expect(backend.calls('GET', '/api/asset-images').single.uri.queryParameters['assetRegistrationId'], 'AR000001');

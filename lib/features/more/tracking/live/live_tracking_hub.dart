@@ -35,6 +35,7 @@ class LiveTrackingHubScreen extends ConsumerStatefulWidget {
     this.floorPlan,
     this.tag,
     this.action,
+    this.note,
   });
 
   final String? initialTab;
@@ -50,6 +51,9 @@ class LiveTrackingHubScreen extends ConsumerStatefulWidget {
 
   /// Deep link (doc 7.3): the linked tag and `action=live|signal` (anything else is ignored).
   final String? tag, action;
+
+  /// Shown on the map after the deep-link Locate ("MLB is on Trolley_01" for a sub asset).
+  final String? note;
 
   @override
   ConsumerState<LiveTrackingHubScreen> createState() => _LiveTrackingHubScreenState();
@@ -82,6 +86,7 @@ class _LiveTrackingHubScreenState extends ConsumerState<LiveTrackingHubScreen> {
         widget.asset != old.asset ||
         widget.tag != old.tag ||
         widget.action != old.action ||
+        widget.note != old.note ||
         widget.view != old.view) {
       _tab = _tabOf(widget.initialTab) ?? _tab;
       _realTime = _wantsRealTime(widget);
@@ -177,10 +182,11 @@ class _LiveTrackingHubScreenState extends ConsumerState<LiveTrackingHubScreen> {
               ],
               if ((_tab == HubTab.map || _tab == HubTab.zones) && _realTime)
                 RealTimeLocationView(
-                  key: ValueKey('rtl-${widget.asset}-${widget.floorPlan}-${widget.tag}-${widget.action}'),
+                  key: ValueKey('rtl-${widget.asset}-${widget.floorPlan}-${widget.tag}-${widget.action}-${widget.note}'),
                   focusAsset: widget.view == 'rtl' ? widget.asset : null,
                   focusTag: _isRtl(widget) ? widget.tag : null,
                   action: _isRtl(widget) ? widget.action : null,
+                  focusNote: _isRtl(widget) ? widget.note : null,
                   focusFloorPlan: widget.view == 'rtl' ? widget.floorPlan : null,
                 )
               else if (_tab != HubTab.sensors) ...[

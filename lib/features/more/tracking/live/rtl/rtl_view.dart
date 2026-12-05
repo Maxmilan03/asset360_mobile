@@ -1,3 +1,4 @@
+import 'package:asset360_mobile/core/asset_labels.dart';
 import 'package:asset360_mobile/data/tracking/device_id.dart';
 import 'dart:async';
 
@@ -33,7 +34,7 @@ enum RtlCounter { inView, moving, stationary, alerts }
 /// floor, the assets list and recent location events. The tags/live socket + overview (30 s) run while visible
 /// ([rtlProvider] through [LivePollingScope]). Contract: docs/api/MOBILE-API-HANDOFF.md section 1.
 class RealTimeLocationView extends ConsumerStatefulWidget {
-  const RealTimeLocationView({super.key, this.focusAsset, this.focusFloorPlan, this.focusTag, this.action});
+  const RealTimeLocationView({super.key, this.focusAsset, this.focusFloorPlan, this.focusTag, this.action, this.focusNote});
 
   /// View on Map: the asset (registration id) to show on its floor.
   final String? focusAsset;
@@ -41,6 +42,9 @@ class RealTimeLocationView extends ConsumerStatefulWidget {
   /// Deep link (doc 7.3): the linked tag (used to find the asset when [focusAsset] is missing / unknown) and
   /// `action`: `live` = follow the asset, `signal` = open the LED / buzzer panel. Anything else is ignored.
   final String? focusTag, action;
+
+  /// Deep link: a note shown with the located asset ("MLB is on Trolley_01" when a sub asset was located on its parent).
+  final String? focusNote;
 
   /// Home's Asset Location card: open on the floor of this floor plan id.
   final String? focusFloorPlan;
@@ -116,14 +120,14 @@ class _RealTimeLocationViewState extends ConsumerState<RealTimeLocationView> {
       setState(() => _note = 'No location yet: $who has not been heard by a gateway.');
       return;
     }
-    await _show(a, openCard: false);
+    await _show(a, openCard: false, note: widget.focusNote);
     if (!mounted) return;
     switch (action) {
       case 'signal':
         if (!a.hasTags) {
           context.showSnack('No tag linked');
         } else {
-          await showLocatePanel(context, a);
+          await showLocatePanel(context, a, note: widget.focusNote);
         }
       case 'live':
         _startFollow(a);
@@ -916,9 +920,9 @@ class _NotOnPlan extends StatelessWidget {
                 dense: true,
                 leading: RtlStatusDot(status: rtlStatusOf(a)),
                 minLeadingWidth: 12,
-                title: Text('${a.tagLabel} ${a.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(assetTitle(name: a.name, code: a.assetTag, id: a.assetId), maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                  'No location · ${rtlNoLocationReason(a) ?? rtlUnplacedReason(a)}',
+                  '${a.tagLabel} · No location · ${rtlNoLocationReason(a) ?? rtlUnplacedReason(a)}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -981,7 +985,7 @@ class _FollowChip extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Following ${a?.tagLabel ?? 'asset'} · $zone${gateway == null ? '' : ' · gateway $gateway'}',
+              'Following ${a == null ? 'asset' : assetTitle(name: a.name, code: a.assetTag, id: a.assetId)} · $zone${gateway == null ? '' : ' · gateway $gateway'}',
               style: AppText.caption.copyWith(color: AppColors.text),
             ),
           ),
@@ -1019,7 +1023,9 @@ class _AssetRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          a.tagLabel,
+                          assetTitle(name: a.name, code: a.assetTag, id: a.assetId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppText.bodyStrong.copyWith(color: selected ? AppColors.primary : null),
                         ),
                       ),
@@ -1029,7 +1035,8 @@ class _AssetRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.secondary),
+                  if (a.name.trim().isNotEmpty)
+                    Text(a.tagLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.secondary),
                   Text(
                     a.hasLocation
                         ? [rtlZoneText(a), a.accuracy].join(' · ')
